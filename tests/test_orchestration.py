@@ -2,16 +2,21 @@ import asyncio
 import unittest
 
 from kol.core.message_bus import LocalMessageBus
+from kol.core.permissions import PermissionManager, default_group_policies
 from kol.groups.agent import SimulatedAgentConfig
 from kol.groups.group_a import GroupAOrchestrator
 from kol.groups.group_b import GroupBOrchestrator
 from kol.groups.group_c import GroupCOrchestrator
 
 
+def create_bus() -> LocalMessageBus:
+    return LocalMessageBus(PermissionManager(default_group_policies()))
+
+
 class OrchestrationIntegrationTests(unittest.TestCase):
     def test_group_a_delegates_to_b_and_c_in_parallel(self):
         async def run():
-            bus = LocalMessageBus()
+            bus = create_bus()
             group_a = GroupAOrchestrator(bus)
             group_b = GroupBOrchestrator(bus)
             group_c = GroupCOrchestrator(bus)
@@ -29,7 +34,7 @@ class OrchestrationIntegrationTests(unittest.TestCase):
 
     def test_group_a_runs_b_then_c_with_b_result_as_context(self):
         async def run():
-            bus = LocalMessageBus()
+            bus = create_bus()
             group_a = GroupAOrchestrator(bus)
             group_b = GroupBOrchestrator(bus)
             group_c = GroupCOrchestrator(bus)
@@ -49,7 +54,7 @@ class OrchestrationIntegrationTests(unittest.TestCase):
 
     def test_conditional_delegates_to_c_when_condition_is_true(self):
         async def run():
-            bus = LocalMessageBus()
+            bus = create_bus()
             group_a = GroupAOrchestrator(bus)
             group_b = GroupBOrchestrator(bus)
             group_c = GroupCOrchestrator(bus)
@@ -73,7 +78,7 @@ class OrchestrationIntegrationTests(unittest.TestCase):
 
     def test_conditional_skips_c_when_condition_is_false(self):
         async def run():
-            bus = LocalMessageBus()
+            bus = create_bus()
             group_a = GroupAOrchestrator(bus)
             group_b = GroupBOrchestrator(bus)
             worker_b = asyncio.create_task(group_b.execute_once())
@@ -92,7 +97,7 @@ class OrchestrationIntegrationTests(unittest.TestCase):
 
     def test_simulated_agents_accept_independent_configurations(self):
         async def run():
-            bus = LocalMessageBus()
+            bus = create_bus()
             group_b = GroupBOrchestrator(bus, SimulatedAgentConfig(
                 role="auditor",
                 instructions="Buscar riesgos operativos",
