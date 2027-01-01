@@ -10,6 +10,11 @@
 - **Hybrid scheduling**: parallel, sequential and conditional task execution.
 - **Local transport**: asynchronous in-process message bus. No external service is required.
 
+## Orchestration flows
+
+- **Parallel**: A sends independent tasks to B and C, then collects both results.
+- **Sequential**: A sends a task to B and waits for its RESULT; A then sends C a task containing B's result as `previous_result`; C returns the final RESULT to A.
+
 ## Requirements
 
 - Python 3.11+
