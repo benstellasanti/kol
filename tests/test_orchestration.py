@@ -44,6 +44,7 @@ class OrchestrationIntegrationTests(unittest.TestCase):
         stages = result["stages"]
         self.assertEqual([item["group"] for item in stages], ["GrupoB", "GrupoC"])
         self.assertEqual(stages[1]["previous_result"], stages[0])
+        self.assertIn(stages[0]["summary"], stages[1]["summary"])
         self.assertEqual(result["final_result"], stages[1])
         self.assertEqual(result["execution_mode"], "sequential")
 
