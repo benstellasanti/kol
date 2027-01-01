@@ -70,6 +70,48 @@ class GroupAOrchestrator(BaseOrchestrator):
             "final_result": result_c,
         }
 
+
+    async def delegate_conditional(self, objective: str,
+                                   condition) -> dict:
+        """Run B and delegate to C only when the supplied decision rule matches."""
+        task_b = f"{objective}-GrupoB-conditional"
+        await self.bus.send(Message(
+            sender=self.name,
+            receiver="GrupoB",
+            type=MessageType.TASK,
+            task_id=task_b,
+            execution_mode=ExecutionMode.CONDITIONAL,
+            payload={"objective": objective, "stage": 1},
+        ))
+        result_b = await self._receive_result(task_b, "GrupoB")
+
+        decision = bool(condition(result_b))
+        result_c = None
+        if decision:
+            task_c = f"{objective}-GrupoC-conditional"
+            await self.bus.send(Message(
+                sender=self.name,
+                receiver="GrupoC",
+                type=MessageType.TASK,
+                task_id=task_c,
+                execution_mode=ExecutionMode.CONDITIONAL,
+                payload={
+                    "objective": objective,
+                    "stage": 2,
+                    "previous_result": result_b,
+                },
+            ))
+            result_c = await self._receive_result(task_c, "GrupoC")
+
+        return {
+            "execution_mode": ExecutionMode.CONDITIONAL.value,
+            "group_a": self.name,
+            "objective": objective,
+            "decision": decision,
+            "stages": [result_b] + ([result_c] if result_c is not None else []),
+            "final_result": result_c if result_c is not None else result_b,
+        }
+
     async def _receive_result(self, task_id: str, sender: str) -> dict:
         while True:
             response = await self.bus.receive(self.name, timeout=10)
