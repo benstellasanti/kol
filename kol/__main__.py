@@ -1,13 +1,16 @@
 """Run a local demonstration of KOL's first parallel workflow."""
 import asyncio
+
 from kol.core.message_bus import LocalMessageBus
+from kol.core.permissions import PermissionManager, default_group_policies
 from kol.groups.group_a import GroupAOrchestrator
 from kol.groups.group_b import GroupBOrchestrator
 from kol.groups.group_c import GroupCOrchestrator
 
 
 async def main() -> None:
-    bus = LocalMessageBus()
+    permissions = PermissionManager(default_group_policies())
+    bus = LocalMessageBus(permissions)
     group_a = GroupAOrchestrator(bus)
     group_b = GroupBOrchestrator(bus)
     group_c = GroupCOrchestrator(bus)
