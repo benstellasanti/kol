@@ -33,19 +33,11 @@ class OrchestrationIntegrationTests(unittest.TestCase):
             group_b = GroupBOrchestrator(bus)
             group_c = GroupCOrchestrator(bus)
 
-            async def run_b():
-                await group_b.execute_once()
-
-            async def run_c():
-                await group_c.execute_once()
-
-            worker_b = asyncio.create_task(run_b())
+            # Both workers are ready, but C receives no task until A gets B's result.
+            worker_b = asyncio.create_task(group_b.execute_once())
+            worker_c = asyncio.create_task(group_c.execute_once())
             result = await group_a.delegate_sequential("sequential integration check")
-            await worker_b
-            self.assertTrue(worker_b.done())
-            # C is started only after A has received B's RESULT.
-            worker_c = asyncio.create_task(run_c())
-            await worker_c
+            await asyncio.gather(worker_b, worker_c)
             return result
 
         result = asyncio.run(run())
