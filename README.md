@@ -1,0 +1,42 @@
+# KOL
+
+**KOL** is a modular, local-first multi-agent orchestration system.
+
+## Initial architecture
+
+- **Group A**: global coordinator; delegates work to Groups B and C.
+- **Group B / C**: independent sub-orchestrators with their own agents and private memory.
+- **Shared memory**: explicitly published context accessible according to group permissions.
+- **Hybrid scheduling**: parallel, sequential and conditional task execution.
+- **Local transport**: asynchronous in-process message bus. No external service is required.
+
+## Requirements
+
+- Python 3.11+
+- No third-party runtime dependencies in the initial prototype.
+
+## Run
+
+From the repository root:
+
+```bash
+python -m kol
+```
+
+Run tests:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+## Current scope
+
+This first milestone uses simulated agents to validate orchestration, messaging, permissions and memory. Model-provider integrations, network transports and persistent database storage are intentionally deferred.
+
+## Message protocol
+
+Every message has a protocol version, message ID, task ID, sender, receiver, type, execution mode, timestamp, payload and status. See `kol/shared/schemas/message.py`.
+
+## Security model
+
+Each group authorizes actions within its own permissions. Group A controls global delegation but cannot bypass a receiving group's local policy. Shared-memory reads and writes are permission-checked.
