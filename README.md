@@ -14,6 +14,7 @@
 
 - **Parallel**: A sends independent tasks to B and C, then collects both results.
 - **Sequential**: A sends a task to B and waits for its RESULT; A then sends C a task containing B's result as `previous_result`; C returns the final RESULT to A.
+- **Conditional**: A runs B first and evaluates a decision rule against B's result. If true, A delegates to C with B's result as context; if false, C is skipped and B's result is final. The caller supplies the rule to `delegate_conditional(objective, condition)`.
 
 ## Requirements
 
