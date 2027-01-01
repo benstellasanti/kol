@@ -2,6 +2,7 @@ import asyncio
 import unittest
 
 from kol.core.message_bus import LocalMessageBus
+from kol.groups.agent import SimulatedAgentConfig
 from kol.groups.group_a import GroupAOrchestrator
 from kol.groups.group_b import GroupBOrchestrator
 from kol.groups.group_c import GroupCOrchestrator
@@ -32,8 +33,6 @@ class OrchestrationIntegrationTests(unittest.TestCase):
             group_a = GroupAOrchestrator(bus)
             group_b = GroupBOrchestrator(bus)
             group_c = GroupCOrchestrator(bus)
-
-            # Both workers are ready, but C receives no task until A gets B's result.
             worker_b = asyncio.create_task(group_b.execute_once())
             worker_c = asyncio.create_task(group_c.execute_once())
             result = await group_a.delegate_sequential("sequential integration check")
@@ -47,7 +46,6 @@ class OrchestrationIntegrationTests(unittest.TestCase):
         self.assertIn(stages[0]["summary"], stages[1]["summary"])
         self.assertEqual(result["final_result"], stages[1])
         self.assertEqual(result["execution_mode"], "sequential")
-
 
     def test_conditional_delegates_to_c_when_condition_is_true(self):
         async def run():
@@ -91,6 +89,34 @@ class OrchestrationIntegrationTests(unittest.TestCase):
         self.assertEqual([item["group"] for item in result["stages"]],
                          ["GrupoB"])
         self.assertEqual(result["final_result"], result["stages"][0])
+
+    def test_simulated_agents_accept_independent_configurations(self):
+        async def run():
+            bus = LocalMessageBus()
+            group_b = GroupBOrchestrator(bus, SimulatedAgentConfig(
+                role="auditor",
+                instructions="Buscar riesgos operativos",
+                response_prefix="Auditoría completada",
+            ))
+            group_c = GroupCOrchestrator(bus, SimulatedAgentConfig(
+                role="revisor",
+                instructions="Comprobar consistencia",
+                response_prefix="Revisión completada",
+            ))
+            task_b = asyncio.create_task(group_b.execute_once())
+            task_c = asyncio.create_task(group_c.execute_once())
+            group_a = GroupAOrchestrator(bus)
+            results = await group_a.delegate_parallel("validar configuración")
+            await asyncio.gather(task_b, task_c)
+            return results
+
+        results = asyncio.run(run())
+        self.assertEqual(results[0]["agent_role"], "auditor")
+        self.assertIn("Buscar riesgos operativos", results[0]["summary"])
+        self.assertTrue(results[0]["summary"].startswith("Auditoría completada"))
+        self.assertEqual(results[1]["agent_role"], "revisor")
+        self.assertIn("Comprobar consistencia", results[1]["summary"])
+        self.assertTrue(results[1]["summary"].startswith("Revisión completada"))
 
 
 if __name__ == "__main__":
