@@ -49,5 +49,49 @@ class OrchestrationIntegrationTests(unittest.TestCase):
         self.assertEqual(result["execution_mode"], "sequential")
 
 
+    def test_conditional_delegates_to_c_when_condition_is_true(self):
+        async def run():
+            bus = LocalMessageBus()
+            group_a = GroupAOrchestrator(bus)
+            group_b = GroupBOrchestrator(bus)
+            group_c = GroupCOrchestrator(bus)
+            worker_b = asyncio.create_task(group_b.execute_once())
+            worker_c = asyncio.create_task(group_c.execute_once())
+            result = await group_a.delegate_conditional(
+                "conditional integration check",
+                lambda result_b: result_b["stage"] == 1,
+            )
+            await asyncio.gather(worker_b, worker_c)
+            return result
+
+        result = asyncio.run(run())
+        self.assertTrue(result["decision"])
+        self.assertEqual([item["group"] for item in result["stages"]],
+                         ["GrupoB", "GrupoC"])
+        self.assertEqual(result["stages"][1]["previous_result"],
+                         result["stages"][0])
+        self.assertEqual(result["final_result"], result["stages"][1])
+        self.assertEqual(result["execution_mode"], "conditional")
+
+    def test_conditional_skips_c_when_condition_is_false(self):
+        async def run():
+            bus = LocalMessageBus()
+            group_a = GroupAOrchestrator(bus)
+            group_b = GroupBOrchestrator(bus)
+            worker_b = asyncio.create_task(group_b.execute_once())
+            result = await group_a.delegate_conditional(
+                "conditional skip check",
+                lambda result_b: False,
+            )
+            await worker_b
+            return result
+
+        result = asyncio.run(run())
+        self.assertFalse(result["decision"])
+        self.assertEqual([item["group"] for item in result["stages"]],
+                         ["GrupoB"])
+        self.assertEqual(result["final_result"], result["stages"][0])
+
+
 if __name__ == "__main__":
     unittest.main()
