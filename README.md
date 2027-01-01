@@ -5,7 +5,7 @@
 ## Initial architecture
 
 - **Group A**: global coordinator; delegates work to Groups B and C.
-- **Group B / C**: independent sub-orchestrators with their own agents and private memory.
+- **Group B / C**: independent sub-orchestrators with configurable simulated specialists.
 - **Shared memory**: explicitly published context accessible according to group permissions.
 - **Hybrid scheduling**: parallel, sequential and conditional task execution.
 - **Local transport**: asynchronous in-process message bus. No external service is required.
@@ -15,6 +15,26 @@
 - **Parallel**: A sends independent tasks to B and C, then collects both results.
 - **Sequential**: A sends a task to B and waits for its RESULT; A then sends C a task containing B's result as `previous_result`; C returns the final RESULT to A.
 - **Conditional**: A runs B first and evaluates a decision rule against B's result. If true, A delegates to C with B's result as context; if false, C is skipped and B's result is final. The caller supplies the rule to `delegate_conditional(objective, condition)`.
+
+## Configurable simulated agents
+
+Groups B and C accept an optional `SimulatedAgentConfig` independently:
+
+```python
+from kol.groups.agent import SimulatedAgentConfig
+from kol.groups.group_b import GroupBOrchestrator
+
+group_b = GroupBOrchestrator(
+    bus,
+    SimulatedAgentConfig(
+        role="auditor",
+        instructions="Buscar riesgos operativos",
+        response_prefix="Auditoría completada",
+    ),
+)
+```
+
+The configuration controls the agent role, its task instructions and the prefix used in its generated summary. Omitting it loads each group's default profile. These are deterministic simulated agents, not language-model agents.
 
 ## Requirements
 
