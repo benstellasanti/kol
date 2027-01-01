@@ -1,5 +1,4 @@
 """Group A: global coordinator."""
-import asyncio
 from kol.core.message_bus import LocalMessageBus
 from kol.core.scheduler import HybridScheduler
 from kol.groups.base import BaseOrchestrator
@@ -12,24 +11,26 @@ class GroupAOrchestrator(BaseOrchestrator):
         self.scheduler = HybridScheduler()
 
     async def delegate_parallel(self, objective: str) -> list[dict]:
-        task_ids = {"GrupoB": f"{objective}-B", "GrupoC": f"{objective}-C"}
+        groups = ("GrupoB", "GrupoC")
+        task_ids = {group: f"{objective}-{group}" for group in groups}
 
-        async def delegate(group: str) -> dict:
-            task_id = task_ids[group]
+        # Dispatch both tasks before collecting either response.
+        for group in groups:
             await self.bus.send(Message(
                 sender=self.name,
                 receiver=group,
                 type=MessageType.TASK,
-                task_id=task_id,
+                task_id=task_ids[group],
                 execution_mode=ExecutionMode.PARALLEL,
                 payload={"objective": objective},
             ))
-            response = await self.bus.receive(self.name, timeout=10)
-            while response.type != MessageType.RESULT or response.task_id != task_id:
-                response = await self.bus.receive(self.name, timeout=10)
-            return response.payload
 
-        return await self.scheduler.parallel(
-            lambda: delegate("GrupoB"),
-            lambda: delegate("GrupoC"),
-        )
+        results: dict[str, dict] = {}
+        expected = set(task_ids.values())
+        while len(results) < len(groups):
+            response = await self.bus.receive(self.name, timeout=10)
+            if response.type != MessageType.RESULT or response.task_id not in expected:
+                continue
+            results[response.task_id] = response.payload
+
+        return [results[task_ids[group]] for group in groups]
