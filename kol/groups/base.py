@@ -6,10 +6,10 @@ from kol.shared.schemas.message import Message, MessageType
 class BaseOrchestrator:
     def __init__(self, name: str, bus: LocalMessageBus) -> None:
         self.name = name
-        self.bus = bus
+        self.bus = bus.register_group(name)
 
     async def receive_task(self, timeout: float | None = None) -> Message:
-        message = await self.bus.receive(self.name, timeout)
+        message = await self.bus.receive(timeout)
         if message.type != MessageType.TASK:
             raise ValueError(f"{self.name} expected TASK, received {message.type}")
         return message
