@@ -63,32 +63,54 @@ class KOLCoreTests(unittest.TestCase):
 
     def test_local_message_bus(self):
         async def run():
-            permissions = PermissionManager(default_group_policies())
-            bus = LocalMessageBus(permissions)
+            bus = LocalMessageBus(PermissionManager(default_group_policies()))
+            sender = bus.register_group("GrupoA")
+            receiver = bus.register_group("GrupoB")
             message = Message(sender="GrupoA", receiver="GrupoB", type=MessageType.TASK,
                               task_id="task-2", payload={})
-            await bus.send(message)
-            received = await bus.receive("GrupoB", timeout=0.1)
+            await sender.send(message)
+            received = await receiver.receive(timeout=0.1)
             self.assertEqual(received.message_id, message.message_id)
         asyncio.run(run())
 
     def test_message_bus_rejects_unauthorized_sender(self):
         async def run():
             bus = LocalMessageBus(PermissionManager(default_group_policies()))
+            group_b = bus.register_group("GrupoB")
             message = Message(sender="GrupoB", receiver="GrupoA", type=MessageType.TASK,
                               task_id="task-denied", payload={})
             with self.assertRaises(PermissionError):
-                await bus.send(message)
+                await group_b.send(message)
         asyncio.run(run())
 
     def test_message_bus_rejects_unapproved_recipient(self):
         async def run():
             bus = LocalMessageBus(PermissionManager(default_group_policies()))
+            group_b = bus.register_group("GrupoB")
             message = Message(sender="GrupoB", receiver="GrupoC", type=MessageType.RESULT,
                               task_id="task-denied", payload={})
             with self.assertRaises(PermissionError):
-                await bus.send(message)
+                await group_b.send(message)
         asyncio.run(run())
+
+    def test_message_bus_rejects_sender_spoofing(self):
+        async def run():
+            bus = LocalMessageBus(PermissionManager(default_group_policies()))
+            group_b = bus.register_group("GrupoB")
+            message = Message(sender="GrupoA", receiver="GrupoB", type=MessageType.TASK,
+                              task_id="task-spoof", payload={})
+            with self.assertRaises(PermissionError):
+                await group_b.send(message)
+        asyncio.run(run())
+
+    def test_message_bus_rejects_duplicate_or_unknown_group_registration(self):
+        permissions = PermissionManager(default_group_policies())
+        bus = LocalMessageBus(permissions)
+        bus.register_group("GrupoA")
+        with self.assertRaises(ValueError):
+            bus.register_group("GrupoA")
+        with self.assertRaises(PermissionError):
+            bus.register_group("GrupoDesconocido")
 
 
 if __name__ == "__main__":
