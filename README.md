@@ -65,4 +65,15 @@ Every message has a protocol version, message ID, task ID, sender, receiver, typ
 
 ## Security model
 
-Each group authorizes actions within its own permissions. Group A controls global delegation but cannot bypass a receiving group's local policy. Shared-memory reads and writes are permission-checked.
+Each group receives a unique registered message endpoint when its orchestrator is constructed. The endpoint binds the sender identity to the group, preventing callers from choosing another group's sender name through the normal bus API. Duplicate and unknown group registrations are rejected.
+
+The local bus checks both the sender's permission to send a message type and the receiver's permission to receive it. Policies also constrain which groups may communicate for each message type. The initial least-privilege policy permits:
+
+- Group A to send TASK messages to B/C and receive RESULT/ERROR messages from B/C.
+- Groups B/C to receive TASK messages only from A and send RESULT/ERROR messages only to A.
+- All groups to read and write their own private memory when the corresponding private-memory actions are granted.
+- Group A to read and publish shared memory; B/C may read shared memory but cannot publish to it.
+
+Shared-memory reads and writes are permission-checked. Private-memory reads and writes require explicit actions: `memory:private:read` and `memory:private:write`.
+
+The bus validates the KOL message protocol before enqueueing. These are application-level controls inside one Python process, not an operating-system security boundary against malicious Python code with access to process internals. A separate process sandbox and authenticated inter-process transport remain future work.

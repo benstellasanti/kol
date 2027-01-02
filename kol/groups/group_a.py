@@ -27,7 +27,7 @@ class GroupAOrchestrator(BaseOrchestrator):
         results: dict[str, dict] = {}
         expected = set(task_ids.values())
         while len(results) < len(groups):
-            response = await self.bus.receive(self.name, timeout=10)
+            response = await self.bus.receive(timeout=10)
             if response.type != MessageType.RESULT or response.task_id not in expected:
                 continue
             results[response.task_id] = response.payload
@@ -69,7 +69,6 @@ class GroupAOrchestrator(BaseOrchestrator):
             "stages": [result_b, result_c],
             "final_result": result_c,
         }
-
 
     async def delegate_conditional(self, objective: str,
                                    condition) -> dict:
@@ -114,7 +113,7 @@ class GroupAOrchestrator(BaseOrchestrator):
 
     async def _receive_result(self, task_id: str, sender: str) -> dict:
         while True:
-            response = await self.bus.receive(self.name, timeout=10)
+            response = await self.bus.receive(timeout=10)
             if (response.type == MessageType.RESULT
                     and response.task_id == task_id
                     and response.sender == sender):
